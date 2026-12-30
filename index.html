@@ -7,9 +7,9 @@
 <meta name="description" content="Dompetku — pencatatan keuangan bulanan dengan dana bulanan, grafik, serta laporan PDF dan Excel.">
 <title>Dompetku — Pencatatan Keuangan Bulanan</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
-<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-32-v2.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/icon-192-v2.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-v2.png">
 <link rel="preload" href="huruf/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dompetku">
@@ -779,7 +779,7 @@ function aturHtml(){
     <section class="card" style="order:4"><div class="antara"><h2>Data</h2><span class="${Store.mode === "memory" ? "teks-out" : "teks-in"} kecil" id="storeBadge" style="display:inline-flex;align-items:center;gap:6px;font-weight:600">${ic("perangkat", 16)}${Store.label()}</span></div>
       <div class="dua" style="margin-top:14px"><button class="tb" id="btnBackup" data-act="backup" style="height:50px">${ic("unduh", 18)}Backup</button><button class="tb" id="btnRestore" data-act="restore" style="height:50px">${ic("unggah", 18)}Restore</button></div>
       <button class="tb t teks-out" id="btnReset" data-act="hapusSemua" style="height:48px;margin-top:8px;font-size:15px">Hapus semua data</button></section>
-    <p class="mut kecil" style="order:5;text-align:center;padding:4px 20px">Dompetku v2.0. ${Store.mode === "cloud" ? "Data tersimpan di akunmu." : "Data hanya ada di perangkatmu."}</p></div>`;
+    <p class="mut kecil" style="order:5;text-align:center;padding:4px 20px">Dompetku v2.0.1. ${Store.mode === "cloud" ? "Data tersimpan di akunmu." : "Data hanya ada di perangkatmu."}</p></div>`;
 }
 
 /* ================= Lembar formulir ================= */

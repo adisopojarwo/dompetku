@@ -4,7 +4,7 @@ Aplikasi PWA untuk mencatat pemasukan/pengeluaran, memantau **dana bulanan** dan
 
 ## Isi folder
 - `index.html` — seluruh aplikasi (tampilan + logika)
-- `manifest.json`, `sw.js`, `icons/` — supaya bisa di-install & dipakai offline
+- `manifest.json`, `sw.js`, `icons/` — supaya bisa di-install & dipakai offline. Jika gambar ikon diganti, ganti juga nama filenya (mis. `-v3`), karena Chrome tidak memeriksa ikon yang alamatnya sama
 - `huruf/` — Plus Jakarta Sans (lisensi OFL)
 - `ikon/` — lisensi ikon Lucide; gambar ikonnya ada di dalam `index.html`
 - `lib/` — SheetJS (laporan Excel), jsPDF dan jsPDF-AutoTable (laporan PDF)
@@ -23,4 +23,4 @@ Aplikasi PWA untuk mencatat pemasukan/pengeluaran, memantau **dana bulanan** dan
 ## Catatan penting
 - Data tersimpan di browser perangkat masing-masing (localStorage). Data di HP dan laptop **tidak** otomatis sama, jadi gunakan **Pengaturan → Backup/Restore** untuk memindahkan data.
 - Lakukan backup rutin. Menghapus data browser atau uninstall aplikasi bisa ikut menghapus catatan.
-- Kalau ada pembaruan aplikasi, ubah `CACHE = "dompetku-v4"` di `sw.js` menjadi `v5` dan seterusnya, supaya perangkat mengambil versi baru.
+- Kalau ada pembaruan aplikasi, ubah `CACHE = "dompetku-v5"` di `sw.js` menjadi `v6` dan seterusnya, supaya perangkat mengambil versi baru.
