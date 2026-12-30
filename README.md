@@ -21,4 +21,4 @@ Aplikasi PWA untuk mencatat pemasukan/pengeluaran, memantau **dana bulanan** dan
 ## Catatan penting
 - Data tersimpan di browser perangkat masing-masing (localStorage). Data di HP dan laptop **tidak** otomatis sama, jadi gunakan **Pengaturan → Backup/Restore** untuk memindahkan data.
 - Lakukan backup rutin. Menghapus data browser atau uninstall aplikasi bisa ikut menghapus catatan.
-- Kalau ada pembaruan aplikasi, ubah `CACHE = "dompetku-v1"` di `sw.js` menjadi `v2` dan seterusnya, supaya perangkat mengambil versi baru.
+- Kalau ada pembaruan aplikasi, ubah `CACHE = "dompetku-v2"` di `sw.js` menjadi `v3` dan seterusnya, supaya perangkat mengambil versi baru.
