@@ -1,5 +1,5 @@
 // Dompetku service worker — simpan file aplikasi agar bisa dibuka offline.
-const CACHE = "dompetku-v1";
+const CACHE = "dompetku-v2";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./lib/chart.umd.min.js", "./lib/xlsx.full.min.js",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
@@ -11,7 +11,12 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   // network-first untuk halaman (supaya update cepat), cache-first untuk aset
   if (e.request.mode === "navigate") {
-    e.respondWith(fetch(e.request).then(r => { caches.open(CACHE).then(c => c.put("./index.html", r.clone())); return r; })
+    const isApp = /\/(index\.html)?$/.test(new URL(e.request.url).pathname);
+    e.respondWith(fetch(e.request).then(r => {
+      // salin sebelum dikembalikan: isi respons hanya bisa dibaca sekali
+      if (isApp && r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put("./index.html", copy))); }
+      return r;
+    })
       .catch(() => caches.match("./index.html")));
     return;
   }
