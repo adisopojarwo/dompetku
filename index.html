@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f766e">
-<meta name="description" content="Dompetku — pencatatan keuangan bulanan dengan dana bulanan, grafik, dan export Excel.">
+<meta name="description" content="Dompetku — pencatatan keuangan bulanan dengan dana bulanan, grafik, serta laporan PDF dan Excel.">
 <title>Dompetku — Pencatatan Keuangan Bulanan</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -205,6 +205,16 @@ nav.bottom a.on{color:var(--brand)}
     <!-- LAPORAN -->
     <section class="view" id="view-laporan">
       <div class="card">
+        <h2>Unduh laporan keuangan</h2>
+        <label class="f" for="expPeriod" style="margin-top:0">Periode</label>
+        <select id="expPeriod"></select>
+        <div class="grid2" style="margin-top:10px">
+          <button class="btn primary" id="btnPdf">⬇︎ PDF</button>
+          <button class="btn primary" id="btnExport">⬇︎ Excel</button>
+        </div>
+        <p class="small muted" style="margin:10px 0 0">PDF untuk dibaca atau dicetak. Excel untuk diolah lagi.</p>
+      </div>
+      <div class="card">
         <h2>Statistik bulan ini</h2>
         <div class="grid2" id="repStats"></div>
       </div>
@@ -224,15 +234,6 @@ nav.bottom a.on{color:var(--brand)}
       <div class="card">
         <h2>Pengeluaran per metode bayar</h2>
         <div class="chart-box"><canvas id="chMethod"></canvas></div>
-      </div>
-      <div class="card">
-        <h2>Export ke Excel</h2>
-        <p class="small muted" style="margin-top:-6px">File .xlsx berisi sheet Ringkasan, Transaksi, Per Kategori, dan Per Hari.</p>
-        <div class="seg" id="expScope" style="margin-bottom:10px">
-          <button data-v="month" class="on">Bulan terpilih</button>
-          <button data-v="all">Semua data</button>
-        </div>
-        <button class="btn primary block" id="btnExport">⬇︎ Export Excel (.xlsx)</button>
       </div>
     </section>
 
@@ -288,7 +289,7 @@ nav.bottom a.on{color:var(--brand)}
           <button data-v="auto">Otomatis</button><button data-v="light">Terang</button><button data-v="dark">Gelap</button>
         </div>
       </div>
-      <p class="small muted" style="text-align:center">Dompetku v1.1 · data tersimpan di perangkat/akunmu sendiri</p>
+      <p class="small muted" style="text-align:center">Dompetku v1.2 · data tersimpan di perangkat/akunmu sendiri</p>
     </section>
   </main>
 </div>
@@ -542,6 +543,7 @@ function endBalance(m, depth = 0){
   return f.amount + carry + sumOf(list, "in") - sumOf(list, "out");
 }
 function carryIn(m){ return fundOf(m).carry ? endBalance(shiftMonth(m, -1)) : 0; }
+const dataMonths = () => Array.from(new Set([...S.tx.map(t => t.date.slice(0,7)), ...Object.keys(S.settings.funds)])).sort();
 function hasData(m){ return !!S.settings.funds[m] || S.tx.some(t => t.date.slice(0,7) === m); }
 
 /* Core monthly calculation */
@@ -691,6 +693,10 @@ function renderTx(){
 
 /* ================= Render: Laporan ================= */
 function renderReport(){
+  const opts = Array.from(new Set([S.month, curMonth(), ...dataMonths()])).sort().reverse();
+  $("#expPeriod").innerHTML = opts.map(m => `<option value="${m}">${monthName(m)}${m === curMonth() ? " (berjalan)" : ""}</option>`).join("") + `<option value="all">Semua bulan</option>`;
+  $("#expPeriod").value = S.expScope === "all" ? "all" : S.month;
+
   const c = calc(S.month);
   const prev = calc(shiftMonth(S.month, -1));
   const daysCounted = c.rel === "now" ? c.dayIdx : c.days;
@@ -884,12 +890,131 @@ function openCatForm(id){
   };
 }
 
-/* ================= Export Excel ================= */
+/* ================= Unduh laporan ================= */
+// Bulan yang akan diunduh, atau null jika tidak ada datanya
+function exportMonths(){
+  const months = S.expScope === "all" ? dataMonths() : [S.month].filter(hasData);
+  if (months.length) return months;
+  toast(S.expScope === "all" ? "Belum ada data untuk diunduh" : "Belum ada data di " + monthName(S.month));
+  return null;
+}
+const exportName = ext => `Dompetku_Laporan_${S.expScope === "all" ? "semua_" + todayStr() : S.month}.${ext}`;
+
+/* ---- PDF ---- */
+const loadScript = src => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = () => { el.remove(); no(new Error("gagal memuat " + src)); }; document.head.appendChild(el); });
+// Library PDF cukup besar, jadi baru dimuat saat dipakai
+async function loadPdf(){
+  if (!window.jspdf) await loadScript("lib/jspdf.umd.min.js");
+  if (!window.jspdf.jsPDF.API.autoTable) await loadScript("lib/jspdf.plugin.autotable.min.js");
+}
+// Font bawaan PDF hanya mengenal huruf Latin; emoji dan simbol lain dibuang
+const pdfText = v => String(v ?? "").replace(/[−–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, "...").replace(/[^\x20-\x7E\xA0-\xFF]/g, "").replace(/\s+/g, " ").trim();
+const pdfRp = n => pdfText(rp(n));
+
+async function exportPdf(){
+  const months = exportMonths(); if (!months) return;
+  const btn = $("#btnPdf"); btn.disabled = true;
+  try {
+    await loadPdf();
+    const doc = buildPdf(months);
+    await saveFile(exportName("pdf"), doc.output("blob"));
+  } catch (e) { console.warn(e); toast("PDF gagal dibuat. Coba lagi saat online."); }
+  finally { btn.disabled = false; }
+}
+
+function buildPdf(months){
+  const doc = new jspdf.jsPDF({unit: "mm", format: "a4"});
+  const L = 14, W = 182, BOTTOM = 280;
+  const BRAND = [15,118,110], TEXT = [20,32,29], MUTED = [95,111,106], LINE = [225,231,229], OUT = [185,28,28], IN = [21,128,61];
+  let y = 0;
+  const text = (t, x, yy, size, color, style = "normal", align = "left") => { doc.setFont("helvetica", style).setFontSize(size).setTextColor(...color); doc.text(pdfText(t), x, yy, {align}); };
+  const header = (title, sub) => {
+    doc.setFillColor(...BRAND).rect(0, 0, 210, 26, "F");
+    text(title, L, 12, 16, [255,255,255], "bold"); text(sub, L, 19.5, 10, [255,255,255]);
+    text("Dompetku", L + W, 12, 11, [255,255,255], "bold", "right");
+    y = 35;
+  };
+  const need = h => { if (y + h > BOTTOM) { doc.addPage(); y = 18; } };
+  const section = (t, h = 25) => { need(h); text(t, L, y, 12, BRAND, "bold"); y += 3; };
+  const table = (head, body, right, extra = {}) => {
+    const align = Object.fromEntries(right.map(i => [i, {halign: "right"}]));
+    doc.autoTable({ startY: y, margin: {left: L, right: L, top: 16, bottom: 18}, theme: "striped", head: [head], body: body.map(r => r.map(pdfText)), rowPageBreak: "avoid",
+      styles: {fontSize: 9, cellPadding: 1.8, textColor: TEXT, lineColor: LINE}, headStyles: {fillColor: BRAND, textColor: 255}, footStyles: {fillColor: [215,239,236], textColor: TEXT}, showFoot: "lastPage", ...extra,
+      columnStyles: Object.fromEntries(head.map((_, i) => [i, {...align[i], ...(extra.columnStyles || {})[i]}])),
+      didParseCell: d => { if (d.section !== "body" && right.includes(d.column.index)) d.cell.styles.halign = "right"; extra.didParseCell?.(d); } });
+    y = doc.lastAutoTable.finalY + 9;
+  };
+
+  if (months.length > 1) {
+    header("Rekap Laporan Keuangan", `${monthName(months[0])} - ${monthName(months[months.length - 1])}`);
+    const cs = months.map(calc), tot = k => pdfRp(cs.reduce((a, c) => a + c[k], 0));
+    table(["Bulan","Dana","Sisa bln lalu","Pemasukan","Pengeluaran","Sisa"], cs.map(c => [monthName(c.m), rp(c.f.amount), c.f.carry ? rp(c.carry) : "-", rp(c.income), rp(c.spent), rp(c.sisa)]), [1,2,3,4,5],
+      {foot: [["Total", pdfRp(cs.reduce((a, c) => a + c.f.amount, 0)), "", tot("income"), tot("spent"), ""]]});
+  }
+
+  months.forEach((m, mi) => {
+    if (mi || months.length > 1) doc.addPage();
+    const c = calc(m);
+    header("Laporan Keuangan Bulanan", monthName(m) + (c.rel === "now" ? ` (sementara, s.d. ${c.dayIdx} ${BULAN[+m.slice(5,7) - 1]})` : ""));
+
+    // ringkasan
+    [["Total tersedia", c.available, TEXT], ["Pengeluaran", c.spent, OUT], ["Sisa", c.sisa, c.sisa < 0 ? OUT : IN]].forEach(([l, v, col], i) => {
+      const x = L + i * 62; doc.setFillColor(244,246,245).roundedRect(x, y, 58, 18, 2, 2, "F");
+      text(l, x + 4, y + 6, 9, MUTED); text(rp(v), x + 4, y + 13.5, 13, col, "bold");
+    });
+    y += 27;
+    section("Ringkasan");
+    const next = fundOf(shiftMonth(m, 1)).carry;
+    table(["Keterangan","Jumlah"], [
+      ["Dana bulanan", rp(c.f.amount)], ["Sisa bulan lalu yang dibawa", c.f.carry ? rp(c.carry) : "-"], ["Pemasukan", rp(c.income)], ["Total tersedia", rp(c.available)],
+      [`Pengeluaran (${Math.round(c.pct * 100)}% terpakai)`, rp(c.spent)], [next ? "Sisa (dibawa ke bulan berikutnya)" : c.rel === "past" && c.sisa > 0 ? "Sisa (tabungan)" : "Sisa", rp(c.sisa)]
+    ], [1], {didParseCell: d => { if (d.section === "body" && [3,5].includes(d.row.index)) d.cell.styles.fontStyle = "bold"; }});
+
+    // pengeluaran per kategori
+    const cat3 = Object.entries(c.byCat).sort((a, b) => b[1] - a[1]);
+    if (cat3.length) {
+      section("Pengeluaran per kategori");
+      table(["Kategori","Total","%","Anggaran","Sisa anggaran"], cat3.map(([id, v]) => { const b = S.settings.budgets[id]; return [cat(id).name, rp(v), (v / c.spent * 100).toFixed(1).replace(".", ","), b ? rp(b) : "-", b ? rp(b - v) : "-"]; }), [1,2,3,4], {
+        columnStyles: {0: {cellPadding: {top: 1.8, bottom: 1.8, right: 1.8, left: 6}}},
+        didParseCell: d => { if (d.section === "body" && d.column.index === 4) { const [id, v] = cat3[d.row.index]; if (S.settings.budgets[id] < v) d.cell.styles.textColor = OUT; } },
+        didDrawCell: d => { if (d.section === "body" && d.column.index === 0) { doc.setFillColor(cat(cat3[d.row.index][0]).color).circle(d.cell.x + 3, d.cell.y + d.cell.height / 2, 1.2, "F"); } } });
+
+      // grafik harian
+      const H = 38, max = Math.max(...c.perDay.map(d => d.out), 1), step = (W - 18) / c.days, x0 = L + 18;
+      section("Pengeluaran harian", H + 16); y += 3;
+      [0, .5, 1].forEach(f => { const yy = y + H - H * f; doc.setDrawColor(...LINE).setLineWidth(.2).line(x0, yy, L + W, yy); text(rpShort(Math.round(max * f)), x0 - 2, yy + 1, 7, MUTED, "normal", "right"); });
+      c.perDay.forEach((d, i) => {
+        if (d.out) { const h = H * d.out / max; doc.setFillColor(...(c.idealPerDay > 0 && d.out > c.idealPerDay ? OUT : BRAND)).rect(x0 + i * step + step * .15, y + H - h, step * .7, h, "F"); }
+        if (i === 0 || (i + 1) % 5 === 0) text(String(i + 1), x0 + (i + .5) * step, y + H + 4, 7, MUTED, "normal", "center");
+      });
+      y += H + 9;
+      if (c.idealPerDay > 0) { text(`Merah = melebihi jatah ideal ${rp(c.idealPerDay)}/hari`, x0, y, 8, MUTED); y += 4; }
+      y += 6;
+
+      const byM = {}; c.list.filter(t => t.type === "out").forEach(t => { const k = t.method || "Tidak dicatat"; byM[k] = (byM[k] || 0) + t.amount; });
+      section("Pengeluaran per metode bayar", Math.min(12 + 8 * (Object.keys(byM).length + 1), 200)); // jaga tabel tetap satu halaman
+      table(["Metode","Total","%"], Object.entries(byM).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, rp(v), (v / c.spent * 100).toFixed(1).replace(".", ",")]), [1,2]);
+    }
+
+    // transaksi
+    section("Daftar transaksi");
+    const list = c.list.slice().sort((a, b) => (a.date + a.created).localeCompare(b.date + b.created));
+    if (list.length) table(["Tanggal","Kategori","Catatan","Metode","Masuk","Keluar"], list.map(t => [t.date.split("-").reverse().join("/"), cat(t.cat).name, t.note || "-", t.method || "-", t.type === "in" ? rp(t.amount) : "", t.type === "out" ? rp(t.amount) : ""]), [4,5], {
+      styles: {fontSize: 8, cellPadding: 1.6, textColor: TEXT}, foot: [["Total", "", "", "", pdfRp(c.income), pdfRp(c.spent)]],
+      columnStyles: {0: {cellWidth: 20}, 1: {cellWidth: 36}, 3: {cellWidth: 26}, 4: {cellWidth: 27}, 5: {cellWidth: 27}} });
+    else text("Belum ada transaksi di bulan ini.", L, y + 4, 10, MUTED);
+  });
+
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); text("Dibuat " + dateLong(todayStr()), L, 290, 8, MUTED); text(`Halaman ${i} dari ${n}`, L + W, 290, 8, MUTED, "normal", "right"); }
+  doc.setProperties({title: "Laporan Keuangan Dompetku", creator: "Dompetku"});
+  return doc;
+}
+
+/* ---- Excel ---- */
 function exportXlsx(){
   if (!window.XLSX) { toast("Library Excel belum termuat"); return; }
-  const all = S.expScope === "all";
-  let months = all ? Array.from(new Set([...S.tx.map(t => t.date.slice(0,7)), ...Object.keys(S.settings.funds)])).sort() : [S.month];
-  if (!months.length) { toast("Belum ada data untuk diexport"); return; }
+  const months = exportMonths(); if (!months) return;
   const RP = '"Rp"#,##0;[Red]-"Rp"#,##0';
   const xlDate = (y, mo, d) => (Date.UTC(y, mo - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; // Excel serial date
   const wb = XLSX.utils.book_new();
@@ -932,8 +1057,7 @@ function exportXlsx(){
   XLSX.utils.book_append_sheet(wb, ws4, "Per Hari");
 
   const out = XLSX.write(wb, {bookType: "xlsx", type: "array"});
-  const name = all ? `Dompetku_semua_${todayStr()}.xlsx` : `Dompetku_${S.month}.xlsx`;
-  saveFile(name, new Blob([out], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  saveFile(exportName("xlsx"), new Blob([out], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
 }
 
 /* ================= Backup / restore ================= */
@@ -984,9 +1108,9 @@ function applyTheme(){
 
 /* ================= Events ================= */
 window.addEventListener("hashchange", route);
-$("#prevM").onclick = () => { S.month = shiftMonth(S.month, -1); renderView(); };
-$("#nextM").onclick = () => { S.month = shiftMonth(S.month, 1); renderView(); };
-$("#monthLbl").onclick = () => { S.month = curMonth(); renderView(); };
+$("#prevM").onclick = () => { S.month = shiftMonth(S.month, -1); S.expScope = "month"; renderView(); };
+$("#nextM").onclick = () => { S.month = shiftMonth(S.month, 1); S.expScope = "month"; renderView(); };
+$("#monthLbl").onclick = () => { S.month = curMonth(); S.expScope = "month"; renderView(); };
 let lastDay = todayStr();
 // Dipanggil saat aplikasi kembali aktif: ikuti pergantian hari/bulan dan perubahan dari tab lain
 function refresh(){
@@ -1011,7 +1135,9 @@ document.addEventListener("click", e => {
 $("#fType").onchange = e => { S.filter.type = e.target.value; renderTx(); };
 $("#fCat").onchange = e => { S.filter.cat = e.target.value; renderTx(); };
 $("#fSearch").oninput = e => { S.filter.q = e.target.value; renderTx(); };
-$("#expScope").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.expScope = b.dataset.v; $$("#expScope button").forEach(x => x.classList.toggle("on", x === b)); };
+// memilih bulan di sini juga memindahkan laporan di layar, jadi yang diunduh sama dengan yang terlihat
+$("#expPeriod").onchange = e => { const v = e.target.value; S.expScope = v === "all" ? "all" : "month"; if (v !== "all") S.month = v; renderView(); };
+$("#btnPdf").onclick = exportPdf;
 $("#btnExport").onclick = exportXlsx;
 const draftFund = () => { S.draft.fund = {month: S.month, value: $("#fundInput").value}; };
 const clearDraft = () => { S.draft = {fund: null, bud: {}}; };
